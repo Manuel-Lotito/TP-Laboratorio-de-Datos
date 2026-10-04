@@ -1,0 +1,258 @@
+import pandas as pd
+
+#%%===========================================================================
+# NACIDOS (2022 y 2010)
+#=============================================================================
+
+ARCHIVO = "datos_df/nacweb22_0.csv"
+
+df = pd.read_csv(ARCHIVO)
+
+# El archivo de 2022 no trae sexo ni tipo de parto (ya viene agrupado),
+# así que solo completamos la columna año
+df["año"] = 2022
+
+df = df[["codigo_prov", "año", "edad_madre", "tiempo_gestacion",
+         "nivel_instruccion", "peso_al_nacer", "cuenta"]]
+
+print(df.head())
+print(df.shape)
+print("Total de nacimientos 2022:", df["cuenta"].sum())
+
+
+ARCHIVO = "datos_df/nacweb10.csv"
+
+# El archivo de 2010 viene en codificación latin-1 (no UTF-8)
+df2 = pd.read_csv(ARCHIVO, encoding="latin-1")
+
+# Renombrar columnas para que queden igual que en 2022
+df2 = df2.rename(columns={
+    "PROVRES": "codigo_prov",
+    "TIPPARTO": "tipo_parto",
+    "SEXO": "sexo",
+    "IMEDAD": "edad_madre",
+    "ITIEMGEST": "tiempo_gestacion",
+    "IMINSTRUC": "nivel_instruccion",
+    "IPESONAC": "peso_al_nacer",
+    "CUENTA": "cuenta",
+})
+
+# Unificar las filas que solo difieren en sexo y tipo de parto:
+# recorremos las filas y vamos sumando "cuenta" en un diccionario cuya clave
+# son todas las demás características
+totales = {}
+for e in df2.itertuples():
+    clave = (e.codigo_prov, e.edad_madre, e.tiempo_gestacion,
+             e.nivel_instruccion, e.peso_al_nacer)
+    if clave in totales:
+        totales[clave] = totales[clave] + e.cuenta
+    else:
+        totales[clave] = e.cuenta
+
+registros = []
+for clave, cuenta in totales.items():
+    registros.append({"codigo_prov": clave[0],
+                      "año": 2010,
+                      "edad_madre": clave[1],
+                      "tiempo_gestacion": clave[2],
+                      "nivel_instruccion": clave[3],
+                      "peso_al_nacer": clave[4],
+                      "cuenta": cuenta})
+
+df2 = pd.DataFrame(data = registros)
+
+print(df2.head())
+print(df2.shape)
+print("Total de nacimientos 2010:", df2["cuenta"].sum())
+
+df_nac = pd.concat([df, df2])
+
+# Eliminar nacimientos con código de provincia 98 y 99 (otro país / sin especificar)
+df_nac = df_nac[~df_nac["codigo_prov"].isin([98, 99])]
+
+print(df_nac.shape)
+print("Total de nacimientos:", df_nac["cuenta"].sum())
+print(df_nac["codigo_prov"].unique())
+
+df_nac.to_csv("dfs/Nacidos.csv", index=False, encoding="utf-8-sig", sep=";")
+
+
+#%%===========================================================================
+# CENSOS (2022 y 2010)
+#=============================================================================
+
+def a_numero(texto):
+    """Convierte '   8 381' -> 8381 y '-' -> 0."""
+    texto = texto.replace(" ", "").replace("\xa0", "")
+    if texto == "" or texto == "-":
+        return 0
+    return int(texto)
+
+
+def leer_censo(archivo, anio, mapeo_cobertura, mapeo_sexo):
+    """Lee la salida de Redatam y devuelve un diccionario
+    {(cobertura, edad, sexo, codigo_prov): cantidad}."""
+
+    # El archivo no es una tabla común: se lee todo como texto, en 7 columnas
+    crudo = pd.read_csv(archivo, header=None, names=[0, 1, 2, 3, 4, 5, 6],
+                        dtype=str, keep_default_na=False)
+
+    totales = {}
+    codigo_provincia = None
+    cobertura = None
+    sexos = None
+
+    for fila in crudo.itertuples(index=False):
+        col1 = fila[1].strip()
+        col2 = fila[2].strip()
+
+        # Nueva provincia: "AREA # 02"
+        if col1.startswith("AREA"):
+            codigo_provincia = int(col1.split("#")[1])
+            cobertura = None
+
+        # El bloque RESUMEN (total país) no se incluye
+        elif col1 == "RESUMEN":
+            codigo_provincia = None
+
+        # Encabezado de un bloque de cobertura de salud (se omite el bloque "Total")
+        elif col1 != "" and col1 != "Cobertura de salud" and fila[3].strip() != "":
+            if col1 == "Total":
+                cobertura = None
+            else:
+                cobertura = mapeo_cobertura[col1]
+            sexos = [fila[3].strip(), fila[4].strip()]
+
+        # Filas de datos: edad en la columna 2 (se omite la fila "Total")
+        elif codigo_provincia is not None and cobertura is not None and col2.isdigit():
+            for i in [0, 1]:
+                clave = (cobertura, int(col2), mapeo_sexo[sexos[i]], codigo_provincia)
+                valor = a_numero(fila[3 + i])
+                # Se suma porque en 2010 hay tres categorías que se fusionan en una
+                if clave in totales:
+                    totales[clave] = totales[clave] + valor
+                else:
+                    totales[clave] = valor
+
+    registros = []
+    for clave, cantidad in totales.items():
+        registros.append({"cobertura_salud": clave[0],
+                          "edad": clave[1],
+                          "sexo": clave[2],
+                          "cantidad": cantidad,
+                          "codigo_prov": clave[3],
+                          "año": anio})
+
+    return pd.DataFrame(data = registros)
+
+
+# 2022: las categorías ya están como queremos
+cobertura_2022 = {
+    "Obra social o prepaga (incluye PAMI)": "Obra social o prepaga (incluye PAMI)",
+    "Programas o planes estatales de salud": "Programas o planes estatales de salud",
+    "No tiene obra social, prepaga ni plan estatal": "No tiene obra social, prepaga ni plan estatal",
+}
+sexo_2022 = {"Mujer/Femenino": "Mujer/Femenino", "Varón/Masculino": "Varón/Masculino"}
+
+df = leer_censo("datos_df/censo2022 - Output.csv", 2022, cobertura_2022, sexo_2022)
+
+# 2010: se unifican las categorías y los nombres de sexo con los de 2022
+cobertura_2010 = {
+    "Obra social (incluye PAMI)": "Obra social o prepaga (incluye PAMI)",
+    "Prepaga a través de obra social": "Obra social o prepaga (incluye PAMI)",
+    "Prepaga sólo por contratación voluntaria": "Obra social o prepaga (incluye PAMI)",
+    "Programas o planes estatales de salud": "Programas o planes estatales de salud",
+    "No tiene obra social, prepaga o plan estatal": "No tiene obra social, prepaga ni plan estatal",
+}
+sexo_2010 = {"Mujer": "Mujer/Femenino", "Varón": "Varón/Masculino"}
+
+df2 = leer_censo("datos_df/censo2010 - Output.csv", 2010, cobertura_2010, sexo_2010)
+
+print(df.head())
+print(df.shape, "Total 2022:", df["cantidad"].sum())
+print(df2.shape, "Total 2010:", df2["cantidad"].sum())
+print(df2["cobertura_salud"].unique())
+
+df_total = pd.concat([df, df2])
+
+df_total.to_csv("dfs/Censos.csv", index=False, encoding="utf-8-sig", sep=";")
+
+
+#%%===========================================================================
+# ESTABLECIMIENTOS
+#=============================================================================
+
+ARCHIVO = "datos_df/ESTABLECIMIENTOS - Exportar Hoja de Trabajo.csv"
+
+df_est = pd.read_csv(ARCHIVO)
+
+# Unificar establecimientos con el mismo domicilio en la misma localidad
+df_est = df_est.drop_duplicates(subset=["provincia_id", "localidad_id", "domicilio"])
+
+# Quedarse con las columnas pedidas y renombrar provincia_id para que coincida con los otros DataFrames
+df_est = df_est[["establecimiento_id", "provincia_id", "departamento_id",
+                 "origen_financiamiento", "tipologia_id"]]
+df_est = df_est.rename(columns={"provincia_id": "codigo_prov"})
+
+print(df_est.head())
+print(df_est.shape)
+
+df_est.to_csv("dfs/Establecimientos.csv", index=False, encoding="utf-8-sig", sep=";")
+
+
+#%%===========================================================================
+# TIPOLOGIA
+#=============================================================================
+
+df_tip = pd.read_csv("datos_df/tipologia_tabla.csv")
+
+df_tip = df_tip[["tipologia_id", "tipologia_sigla", "tiene_intensivo"]]
+
+print(df_tip)
+
+df_tip.to_csv("dfs/Tipologia.csv", index=False, encoding="utf-8-sig", sep=";")
+
+
+#%%===========================================================================
+# DEPARTAMENTO
+#=============================================================================
+
+ARCHIVO = "datos_df/ESTABLECIMIENTOS - Exportar Hoja de Trabajo.csv"
+
+df_depto = pd.read_csv(ARCHIVO)
+
+df_depto = df_depto[["provincia_id", "departamento_id", "departamento_nombre"]]
+df_depto = df_depto.rename(columns={"provincia_id": "codigo_prov"})
+
+# Quitar espacios sobrantes en los nombres (ej. "CERRILLOS ")
+df_depto["departamento_nombre"] = [nombre.strip() for nombre in df_depto["departamento_nombre"]]
+
+# Una fila por departamento
+df_depto = df_depto.drop_duplicates(subset=["codigo_prov", "departamento_id"])
+df_depto = df_depto.sort_values(by=["codigo_prov", "departamento_id"])
+
+print(df_depto)
+print(df_depto.shape)
+
+df_depto.to_csv("dfs/Departamento.csv", index=False, encoding="utf-8-sig", sep=";")
+
+
+#%%===========================================================================
+# PROVINCIA
+#=============================================================================
+
+ARCHIVO = "datos_df/Listado_de_Provincias.csv"
+
+# El CSV está separado por ";" y tiene BOM, por eso utf-8-sig
+df_prov = pd.read_csv(ARCHIVO, sep=";", encoding="utf-8-sig")
+
+df_prov = df_prov[["Código UTA 2020", "Nombre"]]
+df_prov = df_prov.rename(columns={"Código UTA 2020": "codigo_prov", "Nombre": "provincia"})
+
+df_prov = df_prov.astype({"codigo_prov": "int"})
+
+df_prov = df_prov.sort_values(by="codigo_prov")
+
+print(df_prov)
+
+df_prov.to_csv("dfs/Provincia.csv", index=False, encoding="utf-8-sig", sep=";")
