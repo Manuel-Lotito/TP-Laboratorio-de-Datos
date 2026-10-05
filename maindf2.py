@@ -4,62 +4,60 @@ import pandas as pd
 # NACIDOS (2022 y 2010)
 #=============================================================================
 
-ARCHIVO = "datos_df/nacweb22_0.csv"
 
-df = pd.read_csv(ARCHIVO)
+def leer_nacimientos(archivo, año, encoding="utf-8"):
+    
+    # Se lee el archivo csv en la ruta ingresada
+    df = pd.read_csv(archivo, encoding=encoding)
+    
+    # Se renombran las columnas para que coincidan con el modelo relacional
+    df = df.rename(columns={
+        "PROVRES": "codigo_prov",
+        "TIPPARTO": "tipo_parto",
+        "SEXO": "sexo",
+        "IMEDAD": "edad_madre",
+        "ITIEMGEST": "tiempo_gestacion",
+        "IMINSTRUC": "nivel_instruccion",
+        "IPESONAC": "peso_al_nacer",
+        "CUENTA": "cuenta",
+    })
+    
+    # Unificar las filas que solo difieren en sexo y tipo de parto:
+    # recorremos las filas y vamos sumando "cuenta" en un diccionario cuya clave
+    # son todas las demás características
+    totales = {}
+    
+    for e in range(len(df)):
+        clave = (int(df.iloc[e]["codigo_prov"]), df.iloc[e]["edad_madre"], 
+                 df.iloc[e]["tiempo_gestacion"], df.iloc[e]["nivel_instruccion"], 
+                 df.iloc[e]["peso_al_nacer"])
+        
+        if clave in totales:
+            totales[clave] += df.iloc[e]["cuenta"]
+        else:
+            totales[clave] = df.iloc[e]["cuenta"]
+    
+    registros = []
+    for clave, cuenta in totales.items():
+        registros.append({"codigo_prov": clave[0],
+                          "año": año,
+                          "edad_madre": clave[1],
+                          "tiempo_gestacion": clave[2],
+                          "nivel_instruccion": clave[3],
+                          "peso_al_nacer": clave[4],
+                          "cuenta": cuenta})
+    
+    df = pd.DataFrame(data = registros)
+    
+    return df
 
-# El archivo de 2022 no trae sexo ni tipo de parto (ya viene agrupado),
-# así que solo completamos la columna año
-df["año"] = 2022
-
-df = df[["codigo_prov", "año", "edad_madre", "tiempo_gestacion",
-         "nivel_instruccion", "peso_al_nacer", "cuenta"]]
+df = leer_nacimientos("datos_df/nacweb22_0.csv", 2022)
 
 print(df.head())
 print(df.shape)
 print("Total de nacimientos 2022:", df["cuenta"].sum())
 
-
-ARCHIVO = "datos_df/nacweb10.csv"
-
-# El archivo de 2010 viene en codificación latin-1 (no UTF-8)
-df2 = pd.read_csv(ARCHIVO, encoding="latin-1")
-
-# Renombrar columnas para que queden igual que en 2022
-df2 = df2.rename(columns={
-    "PROVRES": "codigo_prov",
-    "TIPPARTO": "tipo_parto",
-    "SEXO": "sexo",
-    "IMEDAD": "edad_madre",
-    "ITIEMGEST": "tiempo_gestacion",
-    "IMINSTRUC": "nivel_instruccion",
-    "IPESONAC": "peso_al_nacer",
-    "CUENTA": "cuenta",
-})
-
-# Unificar las filas que solo difieren en sexo y tipo de parto:
-# recorremos las filas y vamos sumando "cuenta" en un diccionario cuya clave
-# son todas las demás características
-totales = {}
-for e in df2.itertuples():
-    clave = (e.codigo_prov, e.edad_madre, e.tiempo_gestacion,
-             e.nivel_instruccion, e.peso_al_nacer)
-    if clave in totales:
-        totales[clave] = totales[clave] + e.cuenta
-    else:
-        totales[clave] = e.cuenta
-
-registros = []
-for clave, cuenta in totales.items():
-    registros.append({"codigo_prov": clave[0],
-                      "año": 2010,
-                      "edad_madre": clave[1],
-                      "tiempo_gestacion": clave[2],
-                      "nivel_instruccion": clave[3],
-                      "peso_al_nacer": clave[4],
-                      "cuenta": cuenta})
-
-df2 = pd.DataFrame(data = registros)
+df2 = leer_nacimientos("datos_df/nacweb10.csv", 2010, encoding="latin-1")
 
 print(df2.head())
 print(df2.shape)
@@ -68,7 +66,8 @@ print("Total de nacimientos 2010:", df2["cuenta"].sum())
 df_nac = pd.concat([df, df2])
 
 # Eliminar nacimientos con código de provincia 98 y 99 (otro país / sin especificar)
-df_nac = df_nac[~df_nac["codigo_prov"].isin([98, 99])]
+df_nac = df_nac[df_nac["codigo_prov"] != 98]
+df_nac = df_nac[df_nac["codigo_prov"] != 99]
 
 print(df_nac.shape)
 print("Total de nacimientos:", df_nac["cuenta"].sum())
@@ -186,32 +185,35 @@ ARCHIVO = "datos_df/ESTABLECIMIENTOS - Exportar Hoja de Trabajo.csv"
 
 df_est = pd.read_csv(ARCHIVO)
 
-# Unificar establecimientos con el mismo domicilio en la misma localidad
-df_est = df_est.drop_duplicates(subset=["provincia_id", "localidad_id", "domicilio"])
+# Domicilios genéricos: no identifican un lugar, así que no se unifican
+genericos = ["CALLE PUBLICA", "CALLE PUBLICA S/N", "CALLE PUBLICA S/N°", "CALLE PUBLICA S/Nº",
+             "CALLE PÚBLICA S/N", "Calle Pública S/N", "Calle Pública s/n", "PUBLICA S/N°",
+             "ZONA RURAL"]
+
+es_generico = df_est["domicilio"].isin(genericos)
+
+# Unificar establecimientos con el mismo domicilio en la misma localidad (menos los genéricos)
+no_genericos = df_est[~es_generico].drop_duplicates(subset=["provincia_id", "localidad_id", "domicilio"])
+
+df_est = pd.concat([no_genericos, df_est[es_generico]])
+
+# Indicar si el establecimiento cuenta con terapia intensiva
+df_est["tiene_intensivo"] = "no"
+
+df_est.loc[df_est["tipologia_nombre"] == "Alto riesgo con terapia intensiva",
+           "tiene_intensivo"] = "si"
+df_est.loc[df_est["tipologia_nombre"] == "Alto riesgo con terapia intensiva especializada",
+           "tiene_intensivo"] = "si"
 
 # Quedarse con las columnas pedidas y renombrar provincia_id para que coincida con los otros DataFrames
 df_est = df_est[["establecimiento_id", "provincia_id", "departamento_id",
-                 "origen_financiamiento", "tipologia_id"]]
+                 "origen_financiamiento", "tiene_intensivo"]]
 df_est = df_est.rename(columns={"provincia_id": "codigo_prov"})
 
 print(df_est.head())
 print(df_est.shape)
 
 df_est.to_csv("dfs/Establecimientos.csv", index=False, encoding="utf-8-sig", sep=";")
-
-
-#%%===========================================================================
-# TIPOLOGIA
-#=============================================================================
-
-df_tip = pd.read_csv("datos_df/tipologia_tabla.csv")
-
-df_tip = df_tip[["tipologia_id", "tipologia_sigla", "tiene_intensivo"]]
-
-print(df_tip)
-
-df_tip.to_csv("dfs/Tipologia.csv", index=False, encoding="utf-8-sig", sep=";")
-
 
 #%%===========================================================================
 # DEPARTAMENTO
@@ -224,7 +226,7 @@ df_depto = pd.read_csv(ARCHIVO)
 df_depto = df_depto[["provincia_id", "departamento_id", "departamento_nombre"]]
 df_depto = df_depto.rename(columns={"provincia_id": "codigo_prov"})
 
-# Quitar espacios sobrantes en los nombres (ej. "CERRILLOS ")
+# Quitar espacios sobrantes en los nombres
 df_depto["departamento_nombre"] = [nombre.strip() for nombre in df_depto["departamento_nombre"]]
 
 # Una fila por departamento
@@ -249,7 +251,7 @@ df_prov = pd.read_csv(ARCHIVO, sep=";", encoding="utf-8-sig")
 df_prov = df_prov[["Código UTA 2020", "Nombre"]]
 df_prov = df_prov.rename(columns={"Código UTA 2020": "codigo_prov", "Nombre": "provincia"})
 
-df_prov = df_prov.astype({"codigo_prov": "int"})
+df_prov["codigo_prov"] = [int(codigo) for codigo in df_prov["codigo_prov"]]
 
 df_prov = df_prov.sort_values(by="codigo_prov")
 

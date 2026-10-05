@@ -17,22 +17,13 @@ departamento      = pd.read_csv(carpeta + "Departamento.csv",      sep=";", enco
 establecimientos  = pd.read_csv(carpeta + "Establecimientos.csv",  sep=";", encoding="utf-8-sig")
 nacidos           = pd.read_csv(carpeta + "Nacidos.csv",           sep=";", encoding="utf-8-sig")
 provincia         = pd.read_csv(carpeta + "Provincia.csv",         sep=";", encoding="utf-8-sig")
-tipologia         = pd.read_csv(carpeta + "Tipologia.csv",         sep=";", encoding="utf-8-sig")
 
 # %%
 
-##ejercicio 1 
+##ejercicio 1- Cobertura de salud
 
-
-
-# i) Cobertura de salud
-#    Para cada provincia, cantidad de habitantes con y sin cobertura de salud,
-#    desagregada por grupo etario, para los años 2010 y 2022.
-
-
-# Paso 1: a cada fila del censo le asignamos su grupo etario (de 5 en 5 años)
-#         y si la persona tiene o no cobertura de salud.
-#         (Se considera "con cobertura" a obra social, prepaga o plan estatal)
+# Primero a cada fila del censo le asignamos su grupo etario (de 5 en 5 años)
+# y si la persona tiene o no cobertura de salud.
 
 consultaSQL = """
                SELECT codigo_prov,
@@ -49,8 +40,8 @@ consultaSQL = """
 censosGrupo = dd.sql(consultaSQL).df()
 
 
-# Paso 2: sumamos la cantidad de habitantes por provincia y grupo etario,
-#         separando en columnas cada combinación de año y cobertura.
+# Sumamos la cantidad de habitantes por provincia y grupo etario,
+# separando en columnas cada combinación de año y cobertura.
 
 consultaSQL = """
                SELECT codigo_prov,
@@ -70,17 +61,16 @@ consultaSQL = """
 coberturaPorGrupo = dd.sql(consultaSQL).df()
 
 
-# Paso 3: vinculamos con la tabla provincia (INNER JOIN) para obtener el nombre
-#         y armamos el texto del grupo etario ("0 a 4", "5 a 9", ...).
-#         (CAST a BIGINT para que las cantidades queden como enteros y no decimales)
+# Vinculamos con la tabla provincia (INNER JOIN) para obtener el nombre
+# y armamos el texto del grupo etario ("0 a 4", "5 a 9", ...).
 
 consultaSQL = """
                SELECT p.provincia AS "Provincia",
-                      c.edad_desde || ' a ' || c.edad_desde + 4 AS "Grupo etario",
-                      c.con_2010  AS "Habitantes con cobertura en 2010",
-                      c.sin_2010  AS "Habitantes sin cobertura en 2010",
-                      c.con_2022  AS "Habitantes con cobertura en 2022",
-                      c.sin_2022  AS "Habitantes sin cobertura en 2022"
+                      CONCAT(c.edad_desde, ' a ', c.edad_desde + 4) AS "Grupo etario",
+                      c.con_2010 AS "Habitantes con cobertura en 2010",
+                      c.sin_2010 AS "Habitantes sin cobertura en 2010",
+                      c.con_2022 AS "Habitantes con cobertura en 2022",
+                      c.sin_2022 AS "Habitantes sin cobertura en 2022"
                FROM coberturaPorGrupo AS c
                INNER JOIN provincia AS p
                ON c.codigo_prov = p.codigo_prov
@@ -89,15 +79,17 @@ consultaSQL = """
 
 reporteCobertura = dd.sql(consultaSQL).df()
 
+reporteCobertura.to_csv("anexo/Cobertura de salud.csv", index=False, encoding="utf-8-sig", sep=";")
+
 print(reporteCobertura)
 
 # reporteCobertura.to_csv("reporte_cobertura_salud.csv", index=False, encoding="utf-8-sig", sep=";")
 # %%
 
-##ejercicio 2
+##ejercicio 2 - Establecimientos de salud con terapia intensiva
 
-# Paso 1: establecimientos cuya tipología tiene terapia intensiva,
-#         clasificados en ESTATAL o PRIVADO
+# Seleccionamos los establecimientos con terapia intensiva 
+# y los clasificados en ESTATAL o PRIVADO
 
 consultaSQL = """
                SELECT e.codigo_prov,
@@ -109,22 +101,21 @@ consultaSQL = """
                            ELSE 'PRIVADO'
                       END AS financiamiento
                FROM establecimientos AS e
-               INNER JOIN tipologia AS t
-               ON e.tipologia_id = t.tipologia_id
-               WHERE t.tiene_intensivo = 'Si';
+               WHERE e.tiene_intensivo = 'si';
               """
 
 establecimientosTerapia = dd.sql(consultaSQL).df()
 
 
-# Paso 2: cantidad por provincia y tipo de financiamiento
+# Vinculamos con la tabla provincia para obtener el nombre de cada provincia
+# y contamos cuantos establecimientos con terapia intensiva son privados o estatales
 
 consultaSQL = """
                SELECT p.provincia AS "Provincia",
-                      SUM(CASE WHEN e.financiamiento = 'ESTATAL' THEN 1 ELSE 0 END)  
+                      SUM(CASE WHEN e.financiamiento = 'ESTATAL' THEN 1 ELSE 0 END)
                            AS "Establecimientos estatales",
-                      SUM(CASE WHEN e.financiamiento = 'PRIVADO' THEN 1 ELSE 0 END) 
-                           AS "Establecimientos privados" 
+                      SUM(CASE WHEN e.financiamiento = 'PRIVADO' THEN 1 ELSE 0 END)
+                           AS "Establecimientos privados"
                FROM establecimientosTerapia AS e
                INNER JOIN provincia AS p
                ON e.codigo_prov = p.codigo_prov
@@ -135,13 +126,15 @@ consultaSQL = """
 reporteTerapia = dd.sql(consultaSQL).df()
 
 print(reporteTerapia)
+
+reporteTerapia.to_csv("anexo/Establecimientos de salud con terapia intensiva.csv", index=False, encoding="utf-8-sig", sep=";")
 # %%
 
-##ejercicio 3
+##ejercicio 3 - Características de los nacimientos
 
 
-# Paso 1: por provincia y grupo de edad de la madre, total de nacidos y
-#         nacidos con bajo peso, separados por año
+# Separamos por provincia y grupo de edad de la madre, total de nacidos y
+# nacidos con bajo peso, separados por año
 
 consultaSQL = """
                SELECT codigo_prov,
@@ -158,18 +151,18 @@ consultaSQL = """
 
 nacidosPorGrupo = dd.sql(consultaSQL).df()
 
-
-# Paso 2: porcentaje de bajo peso, nombre de la provincia y orden pedido
+# Vinculamos los datos con la tabla provincia para obtener el nombre de cada provincia
+# para cada grupo calculamos porcentaje de bajo peso y ordenamos de forma ascendente
 
 consultaSQL = """
                SELECT p.provincia AS "Provincia",
                       n.edad_madre AS "Grupo de edad de la madre",
                       n.nacidos_2010 AS "Nacidos vivos en 2010",
-                      CASE WHEN n.nacidos_2010 = 0 THEN NULL
+                      CASE WHEN n.nacidos_2010 = 0 THEN 0
                            ELSE n.bajo_peso_2010 * 100.0 / n.nacidos_2010
                       END AS "% bajo peso en 2010",
                       n.nacidos_2022 AS "Nacidos vivos en 2022",
-                      CASE WHEN n.nacidos_2022 = 0 THEN NULL
+                      CASE WHEN n.nacidos_2022 = 0 THEN 0
                            ELSE n.bajo_peso_2022 * 100.0 / n.nacidos_2022
                       END AS "% bajo peso en 2022"
                FROM nacidosPorGrupo AS n
@@ -181,10 +174,14 @@ consultaSQL = """
 reporteNacimientos = dd.sql(consultaSQL).df()
 
 print(reporteNacimientos)
+
+reporteNacimientos.to_csv("anexo/Características de los nacimientos.csv", index=False, encoding="utf-8-sig", sep=";")
 # %%
 
-##ejercicio 4
-# Paso 1: mujeres del censo 2022 con el mismo grupo etario que la tabla Nacidos
+##ejercicio 4 - Tasa de fecundidad por provincia
+
+# Seleccionamos las mujeres del censo 2022
+# y agrupamos con los mismos grupos etarios que la tabla Nacidos
 
 consultaSQL = """
                SELECT codigo_prov,
@@ -207,7 +204,7 @@ consultaSQL = """
 mujeresGrupo = dd.sql(consultaSQL).df()
 
 
-# Paso 2: cantidad de mujeres por provincia y grupo etario
+# Calculamos la cantidad de mujeres por provincia y grupo etario
 
 consultaSQL = """
                SELECT codigo_prov, grupo_etario, SUM(cantidad) AS mujeres
@@ -218,7 +215,8 @@ consultaSQL = """
 mujeres2022 = dd.sql(consultaSQL).df()
 
 
-# Paso 3: nacimientos 2022 por provincia y grupo de edad de la madre
+# Calculamos los nacimientos 2022 por provincia y grupo de edad de la madre
+# excluyendo los que que tienen edad sin especificar
 
 consultaSQL = """
                SELECT codigo_prov, edad_madre AS grupo_etario, SUM(cuenta) AS nacimientos
@@ -230,8 +228,9 @@ consultaSQL = """
 
 nacimientos2022 = dd.sql(consultaSQL).df()
 
-
-# Paso 4: tasa de fecundidad cada 1000 mujeres
+# Vinculamos los nacimientos con la cantidad de mujeres del mismo
+# grupo etario y provincia, calculamos la tasa de fecundidad cada 1000 mujeres
+# y con la tabla provincia obtenemos el nombre de la provincia
 
 consultaSQL = """
                SELECT p.provincia AS "Provincia",
@@ -249,12 +248,13 @@ reporteFecundidad = dd.sql(consultaSQL).df()
 
 print(reporteFecundidad)
 
+reporteFecundidad.to_csv("anexo/Tasa de fecundidad por provincia.csv", index=False, encoding="utf-8-sig", sep=";")
 # %%
 
-##ejercicio 5
+##ejercicio 5 - Cambios en la edad de las madres 
 
-# Paso 1: por provincia, total de nacimientos y nacimientos de madres
-#         menores de 20 años, separados por año
+# Agrupamos por provincia el total de nacimientos y nacimientos con madres
+# menores de 20 años, separados por año
 
 consultaSQL = """
                SELECT codigo_prov,
@@ -271,7 +271,7 @@ consultaSQL = """
 nacidosProvincia = dd.sql(consultaSQL).df()
 
 
-# Paso 2: porcentaje de nacimientos de madres menores de 20 en cada año
+# Calculamos el porcentaje de nacimientos de madres menores de 20 en cada año
 
 consultaSQL = """
                SELECT codigo_prov,
@@ -283,29 +283,35 @@ consultaSQL = """
 porcentajes = dd.sql(consultaSQL).df()
 
 
-# Paso 3: diferencia entre 2022 y 2010, ordenada de mayor a menor
+# Vinculamos los resultados con la tabla Provincia para obtener
+# el nombre de cada provincia, calculamos la diferencia entre los porcentajes
+# de 2022 y 2010 y ordenamos el reporte de mayor a menor diferencia
 
 consultaSQL = """
                SELECT p.provincia AS "Provincia",
                       c.porcentaje_2010 AS "% madres menores de 20 en 2010",
                       c.porcentaje_2022 AS "% madres menores de 20 en 2022",
-                      c.porcentaje_2022 - c.porcentaje_2010 AS "Diferencia"
+                      c.porcentaje_2022 - c.porcentaje_2010 AS "Variación porcentual 2010 - 2022"
                FROM porcentajes AS c
                INNER JOIN provincia AS p
                ON c.codigo_prov = p.codigo_prov
-               ORDER BY "Diferencia" DESC;
+               ORDER BY "Variación porcentual 2010 - 2022" DESC;
               """
 
 reporteEdadMadres = dd.sql(consultaSQL).df()
 
 print(reporteEdadMadres)
 
+reporteEdadMadres.to_csv("anexo/Cambios en la edad de las madres.csv", index=False, encoding="utf-8-sig", sep=";")
+# %% =========================================================================
+# GRAFICOS
+# ============================================================================
 # %%
-##BOXPLOT
 
-##ejercicio 1
 
-# Datos: habitantes por provincia y año (en millones), ordenados por 2022
+## ejercicio 1 - Cantidad de habitantes por provincia
+
+# Calculamos habitantes por provincia y año (en millones), ordenados por 2022
 
 consultaSQL = """
                SELECT p.provincia,
@@ -330,16 +336,16 @@ fig, ax = plt.subplots(figsize=(12, 6))
 habitantesProvincia.plot(x='provincia',
                          y=['habitantes_2010', 'habitantes_2022'],
                          kind='bar',
-                         label=['2010', '2022'],          # Etiquetas de la leyenda
-                         color=['#BFACC8', '#4A4063'],    # Claro = 2010, oscuro = 2022
+                         label=['2010', '2022'],
+                         color=['#6F8FAF', '#1F3A5F'],
                          width=0.8,
                          ax=ax)
 
 ax.set_title('Cantidad de habitantes por provincia (Censos 2010 y 2022)')
 ax.set_xlabel('Provincia')
 ax.set_ylabel('Habitantes (millones)')
-ax.tick_params(axis='x', labelrotation=90)          # Rota los nombres de las provincias
-ax.spines[['right', 'top']].set_visible(False)      # Elimina líneas del recuadro
+ax.tick_params(axis='x')          
+
 ax.legend(title='Año')
 
 fig.tight_layout()
@@ -347,9 +353,10 @@ plt.show()
 
 # %%
 
-##ejercicio 2
+##ejercicio 2 - Nacimientos prematuros según provincia 
 
-# Paso 1: por provincia, nacimientos totales y prematuros (menos de 37 semanas) por año
+# Agrupamos los nacimientos por provincia y calculamos, para 2010 y 2022,
+# el total de nacimientos y la cantidad de prematuros (menos de 37 semanas de gestación).
 
 consultaSQL = """
                SELECT codigo_prov,
@@ -369,7 +376,7 @@ consultaSQL = """
 nacidosProvincia = dd.sql(consultaSQL).df()
 
 
-# Paso 2: porcentaje de prematuros, ordenado por 2022
+# Calculamos el porcentaje de prematuros, ordenado por 2022
 
 consultaSQL = """
                SELECT p.provincia,
@@ -394,7 +401,7 @@ prematurosProvincia.plot(x='provincia',
                          y=['porcentaje_2010', 'porcentaje_2022'],
                          kind='bar',
                          label=['2010', '2022'],
-                         color=['#BFACC8', '#4A4063'],    # Mismos colores que el gráfico i)
+                         color=['#6F8FAF', '#1F3A5F'],
                          width=0.8,
                          ax=ax)
 
@@ -409,9 +416,10 @@ fig.tight_layout()
 plt.show()
 # %%
 
-##ejercicio 3
+##ejercicio 3 - Tasa de fecundidad por provincia en 2022
 
-# Paso 1: mujeres de 15 a 49 años por provincia (Censo 2022)
+# Calculamos la cantidad de mujeres de 15 a 49 años
+# en cada provincia utilizando los datos del Censo 2022.
 
 consultaSQL = """
                SELECT codigo_prov, SUM(cantidad) AS mujeres
@@ -425,15 +433,16 @@ consultaSQL = """
 mujeres2022 = dd.sql(consultaSQL).df()
 
 
-# Paso 2: nacimientos 2022 por provincia, totales y según nivel de instrucción de la madre
+# Calculamos, para cada provincia, la cantidad total de nacimientos
+# registrados en 2022 y la cantidad correspondiente a cada nivel de instrucción de la madre.
+
 
 consultaSQL = """
                SELECT codigo_prov,
                       SUM(cuenta) AS nacimientos,
                       SUM(CASE WHEN nivel_instruccion LIKE '1.%' THEN cuenta ELSE 0 END) AS hasta_primaria,
                       SUM(CASE WHEN nivel_instruccion LIKE '2.%' THEN cuenta ELSE 0 END) AS secundaria_incompleta,
-                      SUM(CASE WHEN nivel_instruccion LIKE '3.%' THEN cuenta ELSE 0 END) AS secundaria_completa,
-                      SUM(CASE WHEN nivel_instruccion LIKE '4.%' THEN cuenta ELSE 0 END) AS sin_especificar
+                      SUM(CASE WHEN nivel_instruccion LIKE '3.%' THEN cuenta ELSE 0 END) AS secundaria_completa
                FROM nacidos
                WHERE "año" = 2022
                GROUP BY codigo_prov;
@@ -442,15 +451,16 @@ consultaSQL = """
 nacimientos2022 = dd.sql(consultaSQL).df()
 
 
-# Paso 3: tasas cada 1000 mujeres de 15 a 49 años, ordenadas de menor a mayor
+# Vinculamos los nacimientos con la cantidad de mujeres de 15 a 49 años
+# y calculamos la tasa de fecundidad cada 1000 mujeres, tanto total como
+# diferenciada según el nivel de instrucción de la madre.
 
 consultaSQL = """
                SELECT p.provincia,
                       n.nacimientos * 1000.0 / m.mujeres           AS tasa,
                       n.hasta_primaria * 1000.0 / m.mujeres        AS tasa_hasta_primaria,
                       n.secundaria_incompleta * 1000.0 / m.mujeres AS tasa_secundaria_incompleta,
-                      n.secundaria_completa * 1000.0 / m.mujeres   AS tasa_secundaria_completa,
-                      n.sin_especificar * 1000.0 / m.mujeres       AS tasa_sin_especificar
+                      n.secundaria_completa * 1000.0 / m.mujeres   AS tasa_secundaria_completa
                FROM nacimientos2022 AS n
                INNER JOIN mujeres2022 AS m
                ON n.codigo_prov = m.codigo_prov
@@ -465,16 +475,19 @@ fecundidad['provincia'] = fecundidad['provincia'].replace(
     'TIERRA DEL FUEGO, ANTÁRTIDA E ISLAS DEL ATLÁNTICO SUR', 'TIERRA DEL FUEGO')
 
 
-#%% Gráfico 1: tasa de fecundidad por provincia
+# %%
+# Gráfico 1: tasa de fecundidad total por provincia
 
 fig, ax = plt.subplots(figsize=(12, 6))
 
-ax.bar(fecundidad['provincia'], fecundidad['tasa'], color='#4A4063')
+ax.bar(fecundidad['provincia'],
+       fecundidad['tasa'],
+       color='#1F3A5F')
 
 ax.set_title('Tasa de fecundidad por provincia (2022)')
 ax.set_xlabel('Provincia')
 ax.set_ylabel('Nacimientos cada 1000 mujeres de 15 a 49 años')
-ax.bar_label(ax.containers[0], fmt='%.1f', fontsize=8)   # Agrega el valor a cada barra
+
 ax.tick_params(axis='x', labelrotation=90)
 ax.spines[['right', 'top']].set_visible(False)
 
@@ -482,29 +495,37 @@ fig.tight_layout()
 plt.show()
 
 
-#%% Gráfico 2: tasa de fecundidad según nivel de instrucción de la madre (barras apiladas)
+#%% 
+# Gráfico 2: tasa de fecundidad diferenciada según
+# nivel de instrucción de la madre
 
 fig, ax = plt.subplots(figsize=(12, 6))
 
-ax.bar(fecundidad['provincia'], fecundidad['tasa_hasta_primaria'],
-       label='Hasta primaria completa', color='#4A4063')
+ax.bar(fecundidad['provincia'],
+       fecundidad['tasa_hasta_primaria'],
+       label='Hasta primaria completa',
+       color='#1F3A5F')
 
-ax.bar(fecundidad['provincia'], fecundidad['tasa_secundaria_incompleta'],
+ax.bar(fecundidad['provincia'],
+       fecundidad['tasa_secundaria_incompleta'],
        bottom=fecundidad['tasa_hasta_primaria'],
-       label='Secundaria incompleta', color='#8E7BA3')
+       label='Secundaria incompleta',
+       color='#6F8FAF')
 
-ax.bar(fecundidad['provincia'], fecundidad['tasa_secundaria_completa'],
-       bottom=fecundidad['tasa_hasta_primaria'] + fecundidad['tasa_secundaria_incompleta'],
-       label='Secundaria completa y más', color='#D4C8DD')
+ax.bar(fecundidad['provincia'],
+       fecundidad['tasa_secundaria_completa'],
+       bottom=fecundidad['tasa_hasta_primaria']
+              + fecundidad['tasa_secundaria_incompleta'],
+       label='Secundaria completa y más',
+       color='#A9BCD0')
 
-ax.bar(fecundidad['provincia'], fecundidad['tasa_sin_especificar'],
-       bottom=fecundidad['tasa_hasta_primaria'] + fecundidad['tasa_secundaria_incompleta']
-              + fecundidad['tasa_secundaria_completa'],
-       label='Sin especificar', color='lightgray')
+ax.set_title(
+    'Tasa de fecundidad por provincia (2022) según nivel de instrucción de la madre'
+)
 
-ax.set_title('Tasa de fecundidad por provincia (2022) según nivel de instrucción de la madre')
 ax.set_xlabel('Provincia')
 ax.set_ylabel('Nacimientos cada 1000 mujeres de 15 a 49 años')
+
 ax.tick_params(axis='x', labelrotation=90)
 ax.spines[['right', 'top']].set_visible(False)
 ax.legend(title='Nivel de instrucción de la madre')
@@ -513,9 +534,9 @@ fig.tight_layout()
 plt.show()
 # %%
 
-##ejercicio 4
-# Paso 1: porcentaje de bajo peso por provincia y nivel de instrucción (2022)
-#         (se excluyen nivel de instrucción y peso "Sin especificar")
+# Calculamos, para cada provincia y nivel de instrucción de la madre,
+# el porcentaje de nacimientos con bajo peso en 2022.
+# Se excluyen los registros con nivel de instrucción o peso al nacer sin especificar.
 
 consultaSQL = """
                SELECT codigo_prov,
@@ -535,7 +556,9 @@ consultaSQL = """
 bajoPesoProv = dd.sql(consultaSQL).df()
 
 
-# Paso 2: nombre de la provincia, ordenado por el porcentaje de "hasta primaria"
+# Vinculamos los resultados con la tabla Provincia para obtener
+# el nombre de cada provincia y ordenamos de mayor a menor según
+# el porcentaje de bajo peso correspondiente a madres con hasta primaria.
 
 consultaSQL = """
                SELECT p.provincia,
@@ -562,7 +585,7 @@ bajoPeso.plot(x='provincia',
               y=['hasta_primaria', 'secundaria_incompleta', 'secundaria_completa'],
               kind='bar',
               label=['Hasta primaria completa', 'Secundaria incompleta', 'Secundaria completa y más'],
-              color=['#4A4063', '#8E7BA3', '#D4C8DD'],   # Mismos colores que el gráfico iii)
+              color=['#A9BCD0', '#4F6D8A', '#1F3A5F'],
               edgecolor='black',
               linewidth=0.5,
               width=0.8,
@@ -582,9 +605,10 @@ plt.show()
 
 # %%
 
-##ejercicio 5
+##ejercicio 5 - Distribución de establecimientos de salud
 
-# Paso 1: cantidad de establecimientos por departamento (con el nombre de la provincia)
+# Contamos cuántos establecimientos hay en cada departamento
+# y asociamos cada departamento con el nombre de su provincia.
 
 consultaSQL = """
                SELECT p.provincia,
@@ -602,8 +626,9 @@ estPorDepto['provincia'] = estPorDepto['provincia'].replace(
     'TIERRA DEL FUEGO, ANTÁRTIDA E ISLAS DEL ATLÁNTICO SUR', 'TIERRA DEL FUEGO')
 
 
-# Paso 2: ordenamos las provincias por la mediana y armamos una lista
-#         con los valores de cada provincia (lo que necesita boxplot)
+# Ordenamos las provincias según la mediana de establecimientos
+# por departamento y armamos, para cada provincia, el conjunto de valores
+# que se utilizará para construir el boxplot.
 
 orden = estPorDepto.groupby('provincia')['cantidad_establecimientos'].median().sort_values().index
 
@@ -615,18 +640,18 @@ datos = [estPorDepto[estPorDepto['provincia'] == p]['cantidad_establecimientos']
 fig, ax = plt.subplots(figsize=(10, 9))
 
 ax.boxplot(datos,
-           vert=False,                                             # Cajas horizontales
-           patch_artist=True,                                      # Permite rellenar las cajas
-           boxprops=dict(facecolor='#BFACC8', color='black'),      # Color de la caja
-           medianprops=dict(color='#4A4063', linewidth=2),         # Línea de la mediana
-           flierprops=dict(marker='o', markersize=4,               # Valores atípicos
-                           markerfacecolor='#4A4063', alpha=0.5))
+           vert=False,                                             
+           patch_artist=True,                                      
+           boxprops=dict(facecolor='#A9BCD0', color='black'),      
+           medianprops=dict(color='#1F3A5F', linewidth=2),         
+           flierprops=dict(marker='o', markersize=4,               
+                           markerfacecolor='#1F3A5F', alpha=0.5))
 
-ax.set_yticklabels(orden)                    # Nombre de cada provincia
+ax.set_yticklabels(orden)                   
 
-ax.set_xlim(0, 300)                          # Limita el eje x para que se vean las cajas
-ax.set_xticks(range(0, 301, 25))             # Marcas cada 25 establecimientos
-ax.grid(axis='x', alpha=0.3)                 # Grilla vertical suave para leer los valores
+ax.set_xlim(0, 300)              
+ax.set_xticks(range(0, 301, 25))
+ax.grid(axis='x', alpha=0.3)
 
 ax.set_title('Distribución de la cantidad de establecimientos de salud por departamento')
 ax.set_xlabel('Establecimientos por departamento')
@@ -638,9 +663,10 @@ plt.show()
 
 # %%
 
-##ejercicio 6
+##ejercicio 6 - Establecimientos de salud estatales y privados por provincia
 
-# Paso 1: porcentaje de la población sin obra social ni prepaga (2022)
+# Calculamos, para cada provincia, la población total en 2022
+# y la cantidad de habitantes que no cuentan con obra social ni prepaga.
 
 consultaSQL = """
                SELECT codigo_prov,
@@ -656,7 +682,8 @@ consultaSQL = """
 coberturaProvincia = dd.sql(consultaSQL).df()
 
 
-# Paso 2: porcentaje de establecimientos estatales por provincia
+# Calculamos, para cada provincia, la cantidad total de establecimientos
+# de salud y cuántos de ellos tienen financiamiento estatal.
 
 consultaSQL = """
                SELECT codigo_prov,
@@ -673,8 +700,9 @@ consultaSQL = """
 estProvincia = dd.sql(consultaSQL).df()
 
 
-# Paso 3: unimos las dos tablas con el nombre de la provincia
-#         (privados = todos los que no son estatales)
+# Vinculamos los datos de cobertura de salud y establecimientos
+# con la tabla Provincia, y calculamos el porcentaje de población sin obra
+# social ni prepaga y los porcentajes de establecimientos estatales y privados.
 
 consultaSQL = """
                SELECT p.provincia,
@@ -693,7 +721,9 @@ relacion = dd.sql(consultaSQL).df()
 relacion['provincia'] = relacion['provincia'].replace(
     'TIERRA DEL FUEGO, ANTÁRTIDA E ISLAS DEL ATLÁNTICO SUR', 'TIERRA DEL FUEGO').replace(
     'CIUDAD DE BUENOS AIRES', 'CABA')
-# Paso 4: ordenamos las provincias por el % de población sin obra social ni prepaga
+        
+# Paso 4: ordenamos las provincias de menor a mayor según el porcentaje
+# de población sin obra social ni prepaga.
 
 consultaSQL = """
                SELECT provincia,
@@ -717,22 +747,19 @@ fig, ax = plt.subplots(figsize=(10, 9))
 
 # Parte estatal de cada barra
 ax.barh(etiquetas, relacion['porcentaje_est_estatales'],
-        color='#4A4063', label='Estatales')
+        color='#1F3A5F', label='Estatales')
 
 # Parte privada, apilada a continuación de la estatal
 ax.barh(etiquetas, relacion['porcentaje_est_privados'],
         left=relacion['porcentaje_est_estatales'],
-        color='#D4C8DD', label='Privados')
+        color='#A9BCD0', label='Privados')
 
 # Porcentaje escrito dentro de cada parte de la barra
 ax.bar_label(ax.containers[0], fmt='%.0f%%', label_type='center', color='white', fontsize=8)
 ax.bar_label(ax.containers[1], fmt='%.0f%%', label_type='center', fontsize=8)
 
-# Línea de referencia en 50 %: a la derecha de la línea hay mayoría estatal
-ax.axvline(50, color='black', linestyle='--', linewidth=0.8)
-
 ax.set_title('Establecimientos de salud estatales y privados por provincia (2022)\n'
-             'ordenadas según el % de población sin obra social ni prepaga (entre paréntesis)')
+             'ordenadas según el % de población sin obra social ni prepaga')
 ax.set_xlabel('Establecimientos de salud (%)')
 ax.set_ylabel('Provincia (% de población sin obra social ni prepaga)')
 ax.set_xlim(0, 100)
