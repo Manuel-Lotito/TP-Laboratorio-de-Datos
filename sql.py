@@ -5,12 +5,11 @@ Created on Sat Oct  3 15:39:29 2026
 @author: ADM
 """
 import pandas as pd
-import numpy as np 
 import duckdb as dd
 import matplotlib.pyplot as plt
 
 
-carpeta = "dfs/"
+carpeta = "TablasModelo/"
 
 censos            = pd.read_csv(carpeta + "Censos.csv",            sep=";", encoding="utf-8-sig")
 departamento      = pd.read_csv(carpeta + "Departamento.csv",      sep=";", encoding="utf-8-sig")
@@ -79,11 +78,10 @@ consultaSQL = """
 
 reporteCobertura = dd.sql(consultaSQL).df()
 
-reporteCobertura.to_csv("anexo/Cobertura de salud.csv", index=False, encoding="utf-8-sig", sep=";")
+reporteCobertura.to_csv("anexo/Cobertura_de_salud.csv", index=False, encoding="utf-8-sig", sep=";")
 
 print(reporteCobertura)
 
-# reporteCobertura.to_csv("reporte_cobertura_salud.csv", index=False, encoding="utf-8-sig", sep=";")
 # %%
 
 ##ejercicio 2 - Establecimientos de salud con terapia intensiva
@@ -127,7 +125,7 @@ reporteTerapia = dd.sql(consultaSQL).df()
 
 print(reporteTerapia)
 
-reporteTerapia.to_csv("anexo/Establecimientos de salud con terapia intensiva.csv", index=False, encoding="utf-8-sig", sep=";")
+reporteTerapia.to_csv("anexo/Establecimientos_de_salud_con_terapia_intensiva.csv", index=False, encoding="utf-8-sig", sep=";")
 # %%
 
 ##ejercicio 3 - Características de los nacimientos
@@ -175,7 +173,7 @@ reporteNacimientos = dd.sql(consultaSQL).df()
 
 print(reporteNacimientos)
 
-reporteNacimientos.to_csv("anexo/Características de los nacimientos.csv", index=False, encoding="utf-8-sig", sep=";")
+reporteNacimientos.to_csv("anexo/Características_de_los_nacimientos.csv", index=False, encoding="utf-8-sig", sep=";")
 # %%
 
 ##ejercicio 4 - Tasa de fecundidad por provincia
@@ -248,7 +246,7 @@ reporteFecundidad = dd.sql(consultaSQL).df()
 
 print(reporteFecundidad)
 
-reporteFecundidad.to_csv("anexo/Tasa de fecundidad por provincia.csv", index=False, encoding="utf-8-sig", sep=";")
+reporteFecundidad.to_csv("anexo/Tasa_de_fecundidad_por_provincia.csv", index=False, encoding="utf-8-sig", sep=";")
 # %%
 
 ##ejercicio 5 - Cambios en la edad de las madres 
@@ -302,7 +300,7 @@ reporteEdadMadres = dd.sql(consultaSQL).df()
 
 print(reporteEdadMadres)
 
-reporteEdadMadres.to_csv("anexo/Cambios en la edad de las madres.csv", index=False, encoding="utf-8-sig", sep=";")
+reporteEdadMadres.to_csv("anexo/Cambios_en_la_edad_de_las_madres.csv", index=False, encoding="utf-8-sig", sep=";")
 # %% =========================================================================
 # GRAFICOS
 # ============================================================================

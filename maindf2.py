@@ -51,13 +51,13 @@ def leer_nacimientos(archivo, año, encoding="utf-8"):
     
     return df
 
-df = leer_nacimientos("datos_df/nacweb22_0.csv", 2022)
+df = leer_nacimientos("TablasOriginalales/nacweb22_0.csv", 2022)
 
 print(df.head())
 print(df.shape)
 print("Total de nacimientos 2022:", df["cuenta"].sum())
 
-df2 = leer_nacimientos("datos_df/nacweb10.csv", 2010, encoding="latin-1")
+df2 = leer_nacimientos("TablasOriginalales/nacweb10.csv", 2010, encoding="latin-1")
 
 print(df2.head())
 print(df2.shape)
@@ -73,7 +73,7 @@ print(df_nac.shape)
 print("Total de nacimientos:", df_nac["cuenta"].sum())
 print(df_nac["codigo_prov"].unique())
 
-df_nac.to_csv("dfs/Nacidos.csv", index=False, encoding="utf-8-sig", sep=";")
+df_nac.to_csv("TablasModelo/Nacidos.csv", index=False, encoding="utf-8-sig", sep=";")
 
 
 #%%===========================================================================
@@ -153,7 +153,7 @@ cobertura_2022 = {
 }
 sexo_2022 = {"Mujer/Femenino": "Mujer/Femenino", "Varón/Masculino": "Varón/Masculino"}
 
-df = leer_censo("datos_df/censo2022 - Output.csv", 2022, cobertura_2022, sexo_2022)
+df = leer_censo("TablasOriginalales/censo2022 - Output.csv", 2022, cobertura_2022, sexo_2022)
 
 # 2010: se unifican las categorías y los nombres de sexo con los de 2022
 cobertura_2010 = {
@@ -165,7 +165,7 @@ cobertura_2010 = {
 }
 sexo_2010 = {"Mujer": "Mujer/Femenino", "Varón": "Varón/Masculino"}
 
-df2 = leer_censo("datos_df/censo2010 - Output.csv", 2010, cobertura_2010, sexo_2010)
+df2 = leer_censo("TablasOriginalales/censo2010 - Output.csv", 2010, cobertura_2010, sexo_2010)
 
 print(df.head())
 print(df.shape, "Total 2022:", df["cantidad"].sum())
@@ -174,14 +174,14 @@ print(df2["cobertura_salud"].unique())
 
 df_total = pd.concat([df, df2])
 
-df_total.to_csv("dfs/Censos.csv", index=False, encoding="utf-8-sig", sep=";")
+df_total.to_csv("TablasModelo/Censos.csv", index=False, encoding="utf-8-sig", sep=";")
 
 
 #%%===========================================================================
 # ESTABLECIMIENTOS
 #=============================================================================
 
-ARCHIVO = "datos_df/ESTABLECIMIENTOS - Exportar Hoja de Trabajo.csv"
+ARCHIVO = "TablasOriginalales/ESTABLECIMIENTOS - Exportar Hoja de Trabajo.csv"
 
 df_est = pd.read_csv(ARCHIVO)
 
@@ -213,13 +213,13 @@ df_est = df_est.rename(columns={"provincia_id": "codigo_prov"})
 print(df_est.head())
 print(df_est.shape)
 
-df_est.to_csv("dfs/Establecimientos.csv", index=False, encoding="utf-8-sig", sep=";")
+df_est.to_csv("TablasModelo/Establecimientos.csv", index=False, encoding="utf-8-sig", sep=";")
 
 #%%===========================================================================
 # DEPARTAMENTO
 #=============================================================================
 
-ARCHIVO = "datos_df/ESTABLECIMIENTOS - Exportar Hoja de Trabajo.csv"
+ARCHIVO = "TablasOriginalales/ESTABLECIMIENTOS - Exportar Hoja de Trabajo.csv"
 
 df_depto = pd.read_csv(ARCHIVO)
 
@@ -236,14 +236,14 @@ df_depto = df_depto.sort_values(by=["codigo_prov", "departamento_id"])
 print(df_depto)
 print(df_depto.shape)
 
-df_depto.to_csv("dfs/Departamento.csv", index=False, encoding="utf-8-sig", sep=";")
+df_depto.to_csv("TablasModelo/Departamento.csv", index=False, encoding="utf-8-sig", sep=";")
 
 
 #%%===========================================================================
 # PROVINCIA
 #=============================================================================
 
-ARCHIVO = "datos_df/Listado_de_Provincias.csv"
+ARCHIVO = "TablasOriginalales/Listado_de_Provincias.csv"
 
 # El CSV está separado por ";" y tiene BOM, por eso utf-8-sig
 df_prov = pd.read_csv(ARCHIVO, sep=";", encoding="utf-8-sig")
@@ -257,4 +257,4 @@ df_prov = df_prov.sort_values(by="codigo_prov")
 
 print(df_prov)
 
-df_prov.to_csv("dfs/Provincia.csv", index=False, encoding="utf-8-sig", sep=";")
+df_prov.to_csv("TablasModelo/Provincia.csv", index=False, encoding="utf-8-sig", sep=";")
