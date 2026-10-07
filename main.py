@@ -1,9 +1,17 @@
-# -*- coding: utf-8 -*-
+# %%
 """
-Created on Sat Oct  3 15:39:29 2026
+Grupo La spyder army
 
-@author: ADM
+Integrantes:
+- Juan Cruz Mosca Melon Carballo
+- Manuel Santiago Lotito
+- Ivan Ciocan
+
+El codigo de este archivo realiza las consultas SQL y graficos pedidos en los ejercicios.
+Las tablas resultantes de los ejercicios quedan guardadas en la carpeta anexo.
 """
+# %%
+
 import pandas as pd
 import duckdb as dd
 import matplotlib.pyplot as plt

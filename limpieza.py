@@ -1,3 +1,17 @@
+# %%
+"""
+Grupo La spyder army
+
+Integrantes:
+- Juan Cruz Mosca Melon Carballo
+- Manuel Santiago Lotito
+- Ivan Ciocan
+
+El codigo de este archivo es el que realiza la limpieza de datos de las tablas
+originales y crea las tablas modelo para su uso posterior.
+"""
+# %%
+
 import pandas as pd
 
 #%%===========================================================================
@@ -81,7 +95,10 @@ df_nac.to_csv("TablasModelo/Nacidos.csv", index=False, encoding="utf-8-sig", sep
 #=============================================================================
 
 def a_numero(texto):
-    """Convierte '   8 381' -> 8381 y '-' -> 0."""
+    """
+    Funcion auxiliar que se encarga de sacar el espacio entre los numeros para
+    que se convertir en un entero (8 321 --> 8321)
+    """
     texto = texto.replace(" ", "").replace("\xa0", "")
     if texto == "" or texto == "-":
         return 0
@@ -89,8 +106,10 @@ def a_numero(texto):
 
 
 def leer_censo(archivo, anio, mapeo_cobertura, mapeo_sexo):
-    """Lee la salida de Redatam y devuelve un diccionario
-    {(cobertura, edad, sexo, codigo_prov): cantidad}."""
+    """
+    Esta funcion lee el archivo del censo, que esta en un formato no muy agradable,
+    y devuelve un dataframe con el formato necesario
+    """
 
     # El archivo no es una tabla común: se lee todo como texto, en 7 columnas
     crudo = pd.read_csv(archivo, header=None, names=[0, 1, 2, 3, 4, 5, 6],
@@ -181,7 +200,7 @@ df_total.to_csv("TablasModelo/Censos.csv", index=False, encoding="utf-8-sig", se
 # ESTABLECIMIENTOS
 #=============================================================================
 
-ARCHIVO = "TablasOriginalales/ESTABLECIMIENTOS - Exportar Hoja de Trabajo.csv"
+ARCHIVO = "TablasOriginalales/ESTABLECIMIENTOS.csv"
 
 df_est = pd.read_csv(ARCHIVO)
 
@@ -219,7 +238,7 @@ df_est.to_csv("TablasModelo/Establecimientos.csv", index=False, encoding="utf-8-
 # DEPARTAMENTO
 #=============================================================================
 
-ARCHIVO = "TablasOriginalales/ESTABLECIMIENTOS - Exportar Hoja de Trabajo.csv"
+ARCHIVO = "TablasOriginalales/ESTABLECIMIENTOS.csv"
 
 df_depto = pd.read_csv(ARCHIVO)
 
